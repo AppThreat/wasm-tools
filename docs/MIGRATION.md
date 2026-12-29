@@ -1,5 +1,17 @@
 # Migrations
 
+## Migrating to 2.3.0 (additive)
+
+Version 2.3.0 is a minor release and `report_contract` stays `wasm-tools/2`.
+
+- `analysis.detections` gains an optional `bytecode_vm` block, present only
+  when a function interprets bytecode. It carries `encoded_fetch`,
+  `interpreter_count` and up to 20 `interpreters` entries (`function_index`,
+  `dispatch_offset`, `handlers`, `opcode_width`, `fetch_encoding`).
+- New finding `WASM-VM-011` (weight 20) for a dispatcher that decodes each
+  opcode with a value derived from its address.
+- New capability token `vm.bytecode-interpreter`, with no risk weight.
+
 ## Migrating to 2.2.0 (additive)
 
 Version 2.2.0 is a minor release and `report_contract` stays

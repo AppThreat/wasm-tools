@@ -21,6 +21,7 @@ from .dwarf import (
 )
 from .customsections import name_precedence_names
 from .features import build_features, evaluate_miner_heuristic
+from .interpreter import build_bytecode_vm_detection
 from .obfuscation import build_obfuscation_detection
 from .demangle import demangle
 from .provenance import build_provenance
@@ -52,6 +53,8 @@ _HIGH_RISK_FINDING_WEIGHTS = {
     "WASM-MIN-009": 10,
     # Multi-signal obfuscation evidence; the score already gates firing.
     "WASM-OBF-010": 15,
+    # Fires on a measured keyed opcode fetch, not on interpreters in general.
+    "WASM-VM-011": 20,
 }
 
 # Machine-checkable evidence contract (docs/JSON_REFERENCE.md): every
@@ -102,6 +105,11 @@ _FINDING_EVIDENCE_KEYS: dict[str, set[str]] = {
         "duplicate_body_ratio",
         "median_function_instructions",
         "exported_function_count",
+    },
+    "WASM-VM-011": {
+        "interpreters",
+        "interpreter_count",
+        "packed_segments",
     },
 }
 
@@ -1092,6 +1100,9 @@ class _BinaryReaderJsonCollector(BinaryReaderNop):
             custom_section_names=custom_names,
             has_name_section=bool(self.objdump_state.function_names),
         )
+        bytecode_vm_detection = build_bytecode_vm_detection(functions)
+        if bytecode_vm_detection is not None:
+            capabilities = sorted({*capabilities, "vm.bytecode-interpreter"})
         findings = self._build_findings(
             capabilities=capabilities,
             memory_grow_ops=memory_grow_ops,
@@ -1118,6 +1129,7 @@ class _BinaryReaderJsonCollector(BinaryReaderNop):
             },
             features_block=features_block,
             obfuscation_detection=obfuscation_detection,
+            bytecode_vm_detection=bytecode_vm_detection,
         )
 
         cap_risk = {
@@ -1165,6 +1177,8 @@ class _BinaryReaderJsonCollector(BinaryReaderNop):
             detections["strings"] = strings_detection
         if obfuscation_detection is not None:
             detections["obfuscation"] = obfuscation_detection
+        if bytecode_vm_detection is not None:
+            detections["bytecode_vm"] = bytecode_vm_detection
 
         return {
             "summary": {
@@ -1977,6 +1991,9 @@ class _BinaryReaderJsonCollector(BinaryReaderNop):
         obfuscation_detection: dict[str, Any] | None = kwargs.get(
             "obfuscation_detection"
         )
+        bytecode_vm_detection: dict[str, Any] | None = kwargs.get(
+            "bytecode_vm_detection"
+        )
 
         findings: list[dict[str, Any]] = []
 
@@ -2198,6 +2215,35 @@ class _BinaryReaderJsonCollector(BinaryReaderNop):
                         "remediation": "Review the flagged shapes against the module's expected origin; single weak signals are reported in detections.obfuscation without a finding.",
                     }
                 )
+
+        if bytecode_vm_detection is not None and bytecode_vm_detection["encoded_fetch"]:
+            packed_segments = (
+                ((obfuscation_detection or {}).get("signal_details") or {})
+                .get("packed_data", {})
+                .get("metric", [])
+            )
+            findings.append(
+                {
+                    "id": "WASM-VM-011",
+                    "title": "Module interprets an encoded bytecode program",
+                    # With a packed segment the module also ships data that
+                    # can hold the program, so the logic is out of static reach.
+                    "severity": "high" if packed_segments else "medium",
+                    "confidence": bytecode_vm_detection["confidence"],
+                    "evidence": {
+                        "interpreters": [
+                            item
+                            for item in bytecode_vm_detection["interpreters"]
+                            if item["fetch_encoding"] == "address-keyed"
+                        ],
+                        "interpreter_count": bytecode_vm_detection[
+                            "interpreter_count"
+                        ],
+                        "packed_segments": packed_segments,
+                    },
+                    "remediation": "Treat the module's imports and strings as an incomplete description of its behaviour. Ask the publisher what the embedded program does, or observe the host calls it makes in an isolated environment.",
+                }
+            )
 
         if miner_evidence is not None:
             findings.append(

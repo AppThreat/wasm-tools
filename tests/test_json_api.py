@@ -1148,6 +1148,7 @@ def test_finding_vocabulary_and_evidence_registry_across_fixtures():
         _FINDING_EVIDENCE_KEYS,
         _FINDING_SEVERITIES,
     )
+    from tests.test_interpreter import encoded_vm_module
 
     fixtures = [
         "wasi_capabilities.wasm",
@@ -1184,6 +1185,7 @@ def test_finding_vocabulary_and_evidence_registry_across_fixtures():
             yield name, parse_wasm_bytes(_fixture_bytes(name), name)
         yield "non-core", parse_wasm_bytes(non_core, "noncore.wasm")
         yield "relaxed", parse_wasm_bytes(relaxed_module, "relaxed.wasm")
+        yield "vm", parse_wasm_bytes(encoded_vm_module(), "vm.wasm")
 
     seen_findings = set()
     for name, report in reports():
