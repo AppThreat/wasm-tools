@@ -21,6 +21,7 @@ This page describes how wasm-tools decodes WebAssembly binaries and why it is bu
 | `wasm_tools/customsections.py` | Tool-conventions custom section catalog: dylink.0, linking symbol table, branch hints, component-type, coredump. Pure decoders that degrade to None. |
 | `wasm_tools/features.py`  | Opcode histograms, n-grams, derived ratios, and the structural mining heuristic. Pure post-processing.                             |
 | `wasm_tools/obfuscation.py` | Obfuscation and packing signals with a composite score. Pure post-processing.                                                     |
+| `wasm_tools/interpreter.py` | Bytecode interpreter detection from the `br_table` dispatch value. Pure post-processing.                                         |
 | `wasm_tools/provenance.py` | Toolchain and glue provenance with evidence-first detection. Pure post-processing.                                                |
 | `wasm_tools/demangle.py`  | Rust legacy and v0 crate-path demangling subset; anything unparseable returns the input unchanged.                                 |
 | `wasm_tools/cfg.py`       | Stack-aware basic-block CFG recovery per function. Pure post-processing over instruction lists.                                    |
